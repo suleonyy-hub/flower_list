@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#2C4A52">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>參拜宮廟蓮花統計工具 v18.0</title>
+<title>參拜宮廟蓮花統計工具 v19.1</title>
 <style>
   :root {
     --primary: #2C4A52;
@@ -373,6 +373,53 @@
     display: block;
   }
 
+  /* Quick Link Bar inside Item */
+  .quick-link-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    background: #F4EFE6;
+    border: 1px solid #E2D5BE;
+    border-radius: 8px;
+    padding: 7px 10px;
+    margin-bottom: 6px;
+  }
+  .quick-link-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #7E5109;
+  }
+  .quick-link-btns {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .quick-link-btn {
+    border: 1px solid var(--accent);
+    background: #fff;
+    color: #7E5109;
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .quick-link-btn:active {
+    background: var(--accent);
+    color: #fff;
+  }
+  .quick-link-btn.primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+  .quick-link-btn.primary:active {
+    background: #1e353b;
+  }
+
   /* Part Row */
   .part-block {
     padding: 10px 0;
@@ -384,6 +431,8 @@
     justify-content: space-between;
     align-items: center;
     margin-bottom: 8px;
+    gap: 6px;
+    flex-wrap: wrap;
   }
   .part-label {
     font-size: 13px;
@@ -399,21 +448,21 @@
   .same-toggle {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
     font-size: 12px;
     font-weight: 600;
     color: var(--primary);
     background: var(--primary-bg);
-    padding: 4px 10px;
+    padding: 4px 9px;
     border-radius: 16px;
     cursor: pointer;
     border: 1px solid transparent;
+    font-family: inherit;
   }
   .same-toggle.active {
     background: var(--primary);
     color: #fff;
   }
-
 
   /* Petal Numbered Slots (富貴蓮 4片 / 掌心蓮 8片) */
   .slot-controls-bar {
@@ -882,7 +931,6 @@
   .history-title { font-size: 14px; font-weight: 700; color: var(--primary); }
   .history-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
 
-
   .header-right {
     display: flex;
     align-items: center;
@@ -968,7 +1016,6 @@
     white-space: pre;
     font-family: Consolas, Monaco, monospace;
   }
-
 
   /* A4 Print Preview Modal & Dedicated Print Sheet */
   .a4-modal-box {
@@ -1149,7 +1196,7 @@
   <div class="header-top">
     <div class="title-wrap">
       <h1>🪷 蓮花樣式顏色統計工具</h1>
-      <span class="version-tag" id="appVersionTag">v18.0</span>
+      <span class="version-tag" id="appVersionTag">v19.1</span>
     </div>
     <div class="header-right">
       <button type="button" class="cloud-btn" onclick="openCloudModal()" title="Google 試算表雲端同步">
@@ -1165,7 +1212,7 @@
   </div>
 </header>
 
-<!-- Top Sticky Quick Action Bar (only on form view; never overlaps Android back button) -->
+<!-- Top Sticky Quick Action Bar -->
 <div class="top-action-bar no-print" id="formTopActionBar">
   <div class="top-action-inner">
     <div class="total-pill">本單合計 <span id="liveTotalQtyTop">0</span> 件</div>
@@ -1314,8 +1361,6 @@
   </section>
 </main>
 
-
-
 <!-- MODAL 1: Quick Copy History Record into Form -->
 <div class="modal-backdrop" id="historyCopyModal" onclick="if(event.target===this) closeModal('historyCopyModal')">
   <div class="modal-box">
@@ -1372,7 +1417,6 @@
   </div>
 </div>
 
-
 <!-- MODAL 3: Google Sheets Cloud Sync -->
 <div class="modal-backdrop" id="cloudSyncModal" onclick="if(event.target===this) closeModal('cloudSyncModal')">
   <div class="modal-box">
@@ -1422,7 +1466,6 @@
   </div>
 </div>
 
-
 <!-- MODAL 4: A4 PDF Preview & Direct Download -->
 <div class="modal-backdrop" id="a4PrintModal" onclick="if(event.target===this) closeModal('a4PrintModal')">
   <div class="modal-box a4-modal-box">
@@ -1460,7 +1503,7 @@
   </div>
 </div>
 
-<!-- Dedicated A4 Print Container (only visible during window.print()) -->
+<!-- Dedicated A4 Print Container -->
 <div id="a4PrintRoot"></div>
 
 <script>
@@ -1489,6 +1532,58 @@ const ITEMS_SCHEMA = [
       { key: "flower", label: "花 (選4朵)", multi: true, max: 4 },
       { key: "leaf", label: "葉 (選2片)", multi: true, max: 4 },
       { key: "mother_sanjiao", label: "寶璃珠／三教令", multi: false },
+    ]
+  },
+  {
+    id: "bodhi_lotus_plate",
+    name: "菩提蓮花盤",
+    sub: "支援一鍵同色連動，或分別設定內外層與配件配色",
+    quickLinks: [
+      {
+        label: "⚡ 全部同八重內色",
+        primary: true,
+        mapping: {
+          eight_outer: "eight_inner",
+          nine_inner: "eight_inner",
+          nine_outer: "eight_inner",
+          bodhi_lotus_color: "eight_inner",
+          bagua: "eight_inner",
+          sanjiao: "eight_inner",
+          eight_leaves: "eight_inner",
+          nine_layers: "eight_inner",
+          eight_layers: "eight_inner",
+          fugui_base_lotus: "eight_inner",
+          palm_lotus: "eight_inner"
+        }
+      },
+      {
+        label: "🎨 內外層各自連動",
+        mapping: {
+          eight_outer: "eight_inner",
+          nine_outer: "eight_inner",
+          bagua: "bodhi_lotus_color",
+          sanjiao: "bodhi_lotus_color",
+          eight_leaves: "bodhi_lotus_color",
+          nine_layers: "bodhi_lotus_color",
+          eight_layers: "bodhi_lotus_color",
+          fugui_base_lotus: "bodhi_lotus_color",
+          palm_lotus: "bodhi_lotus_color"
+        }
+      }
+    ],
+    parts: [
+      { key: "eight_inner", label: "八重內色", multi: false },
+      { key: "eight_outer", label: "八重外色", multi: false, sameOptions: [{ key: "eight_inner", label: "同八重內色" }] },
+      { key: "nine_inner", label: "九重內色", multi: false, sameOptions: [{ key: "eight_inner", label: "同八重內色" }] },
+      { key: "nine_outer", label: "九重外色", multi: false, sameOptions: [{ key: "eight_inner", label: "同八重內色" }] },
+      { key: "bodhi_lotus_color", label: "菩提蓮花色", multi: false, sameOptions: [{ key: "eight_inner", label: "同八重內色" }] },
+      { key: "bagua", label: "八卦", multi: false, sameOptions: [{ key: "bodhi_lotus_color", label: "同菩提蓮花色" }, { key: "eight_inner", label: "同八重內色" }] },
+      { key: "sanjiao", label: "三教令", multi: false, sameOptions: [{ key: "bodhi_lotus_color", label: "同菩提蓮花色" }, { key: "eight_inner", label: "同八重內色" }] },
+      { key: "eight_leaves", label: "八葉", multi: false, sameOptions: [{ key: "bodhi_lotus_color", label: "同菩提蓮花色" }, { key: "eight_inner", label: "同八重內色" }] },
+      { key: "nine_layers", label: "九重", multi: false, sameOptions: [{ key: "bodhi_lotus_color", label: "同菩提蓮花色" }, { key: "eight_inner", label: "同八重內色" }] },
+      { key: "eight_layers", label: "八重", multi: false, sameOptions: [{ key: "bodhi_lotus_color", label: "同菩提蓮花色" }, { key: "eight_inner", label: "同八重內色" }] },
+      { key: "fugui_base_lotus", label: "富貴底/富貴蓮", multi: false, sameOptions: [{ key: "bodhi_lotus_color", label: "同菩提蓮花色" }, { key: "eight_inner", label: "同八重內色" }] },
+      { key: "palm_lotus", label: "掌心蓮", multi: false, sameOptions: [{ key: "bodhi_lotus_color", label: "同菩提蓮花色" }, { key: "eight_inner", label: "同八重內色" }] },
     ]
   },
   {
@@ -1567,7 +1662,7 @@ ITEMS_SCHEMA.forEach(it => { SCHEMA_MAP[it.id] = it; });
 const COLOR_MAP = {};
 COLORS.forEach(c => { COLOR_MAP[c.name] = c; });
 
-const APP_VERSION = "v18.0";
+const APP_VERSION = "v19.1";
 const STORAGE_KEY = "lotus_tally_records_v1";
 let records = [];
 let editingId = null;
@@ -1580,7 +1675,7 @@ function createEntry(itemId, qty = 1, open = true) {
     if (p.slots) {
       parts[p.key] = { same: false, colors: {}, slots: Array(p.slots).fill(""), activeSlot: 0 };
     } else {
-      parts[p.key] = { same: false, colors: {} };
+      parts[p.key] = { same: false, sameTarget: "", colors: {} };
     }
   });
   return {
@@ -1594,9 +1689,72 @@ function createEntry(itemId, qty = 1, open = true) {
   };
 }
 
+function getPartSameOptions(part, schema) {
+  if (Array.isArray(part.sameOptions) && part.sameOptions.length > 0) {
+    return part.sameOptions;
+  }
+  if (part.sameAs && schema && schema.parts && schema.parts.length > 0) {
+    return [{ key: schema.parts[0].key, label: part.sameAs }];
+  }
+  return [];
+}
+
+function resolvePartColors(schema, ent, partKey, visited = new Set()) {
+  if (visited.has(partKey)) return {};
+  visited.add(partKey);
+  const part = schema.parts.find(p => p.key === partKey);
+  if (!part) return {};
+  const pst = getPartState(ent, part) || { same: false, sameTarget: "", colors: {} };
+  if (pst.same) {
+    const opts = getPartSameOptions(part, schema);
+    const targetKey = pst.sameTarget || (opts[0] && opts[0].key) || schema.parts[0].key;
+    if (targetKey && targetKey !== partKey) {
+      return resolvePartColors(schema, ent, targetKey, visited);
+    }
+    return {};
+  }
+  return pst.colors || {};
+}
+
+function applyQuickLink(entryId, presetIdx) {
+  const ent = formEntries.find(e => e.entryId === entryId);
+  if (!ent) return;
+  const schema = SCHEMA_MAP[ent.itemId];
+  if (!schema || !schema.quickLinks || !schema.quickLinks[presetIdx]) return;
+  const preset = schema.quickLinks[presetIdx];
+  schema.parts.forEach(p => {
+    if (!ent.parts[p.key]) ent.parts[p.key] = { same: false, sameTarget: "", colors: {} };
+    const targetKey = preset.mapping[p.key];
+    if (targetKey) {
+      ent.parts[p.key].same = true;
+      ent.parts[p.key].sameTarget = targetKey;
+      ent.parts[p.key].colors = {};
+    } else {
+      ent.parts[p.key].same = false;
+      ent.parts[p.key].sameTarget = "";
+    }
+  });
+  renderForm();
+  showToast(`已套用「${preset.label.replace(/^[^\u4e00-\u9fa5]+/, "")}」連動設定`);
+}
+
+function clearAllLinks(entryId) {
+  const ent = formEntries.find(e => e.entryId === entryId);
+  if (!ent) return;
+  const schema = SCHEMA_MAP[ent.itemId];
+  if (!schema) return;
+  schema.parts.forEach(p => {
+    if (ent.parts[p.key]) {
+      ent.parts[p.key].same = false;
+      ent.parts[p.key].sameTarget = "";
+    }
+  });
+  renderForm();
+  showToast("已解除所有同色連動，可各自獨立點選顏色");
+}
+
 function normalizeEntryParts(ent) {
   if (!ent || !ent.parts) return ent;
-  // Migrate legacy v1-v17 bodhi separate mother & sanjiao into merged mother_sanjiao
   if (ent.itemId === "bodhi" && !ent.parts.mother_sanjiao) {
     const mergedColors = {};
     const mCols = (ent.parts.mother && ent.parts.mother.colors) || {};
@@ -1635,7 +1793,6 @@ function getPartState(ent, part) {
 
 function ensureSlotState(part, entParts) {
   if (!entParts[part.key]) {
-    // Migrate legacy v1-v7 colors object for fugui_lotus / palm_lotus if present
     const slotsArr = Array(part.slots).fill("");
     if (entParts.colors && entParts.colors.colors) {
       let idx = 0;
@@ -1753,7 +1910,7 @@ function clearEntry(entryId) {
     if (p.slots) {
       freshParts[p.key] = { same: false, colors: {}, slots: Array(p.slots).fill(""), activeSlot: 0 };
     } else {
-      freshParts[p.key] = { same: false, colors: {} };
+      freshParts[p.key] = { same: false, sameTarget: "", colors: {} };
     }
   });
   ent.parts = freshParts;
@@ -1902,6 +2059,30 @@ function renderForm() {
     const body = document.createElement("div");
     body.className = "item-body";
 
+    if (Array.isArray(item.quickLinks) && item.quickLinks.length > 0) {
+      const qBar = document.createElement("div");
+      qBar.className = "quick-link-bar";
+      qBar.innerHTML = `<span class="quick-link-title">一鍵同色連動：</span>`;
+      const qBtns = document.createElement("div");
+      qBtns.className = "quick-link-btns";
+      item.quickLinks.forEach((ql, idx) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "quick-link-btn" + (ql.primary ? " primary" : "");
+        b.textContent = ql.label;
+        b.onclick = () => applyQuickLink(ent.entryId, idx);
+        qBtns.appendChild(b);
+      });
+      const unlinkBtn = document.createElement("button");
+      unlinkBtn.type = "button";
+      unlinkBtn.className = "quick-link-btn";
+      unlinkBtn.textContent = "解除全部連動";
+      unlinkBtn.onclick = () => clearAllLinks(ent.entryId);
+      qBtns.appendChild(unlinkBtn);
+      qBar.appendChild(qBtns);
+      body.appendChild(qBar);
+    }
+
     item.parts.forEach(part => {
       const block = document.createElement("div");
       block.className = "part-block";
@@ -1974,7 +2155,6 @@ function renderForm() {
         hintDiv.textContent = "點下方顏色會自動填入反白編號格（允許重色）；點擊已填編號格可指定替換，再點一次可清除。";
         block.appendChild(hintDiv);
 
-        // Numbered slots grid (1..4 or 1..8)
         const slotsGrid = document.createElement("div");
         slotsGrid.className = "petal-slots-grid" + (part.slots === 8 ? " slots-8" : "");
 
@@ -2002,7 +2182,6 @@ function renderForm() {
         });
         block.appendChild(slotsGrid);
 
-        // Count how many times each color is used in slots for badge display
         const usedCounts = {};
         pst.slots.forEach(c => { if (c) usedCounts[c] = (usedCounts[c] || 0) + 1; });
 
@@ -2025,7 +2204,7 @@ function renderForm() {
             }
             pst.slots[fillIdx] = col.name;
             const nextEmpty = pst.slots.indexOf("");
-            pst.activeSlot = nextEmpty; // -1 when full
+            pst.activeSlot = nextEmpty;
             renderForm();
           };
           grid.appendChild(chip);
@@ -2035,7 +2214,7 @@ function renderForm() {
         return;
       }
 
-      if (!ent.parts[part.key]) ent.parts[part.key] = { same: false, colors: {} };
+      if (!ent.parts[part.key]) ent.parts[part.key] = { same: false, sameTarget: "", colors: {} };
       const pst = ent.parts[part.key];
 
       const top = document.createElement("div");
@@ -2048,17 +2227,28 @@ function renderForm() {
       `;
       const partActions = document.createElement("div");
       partActions.className = "part-top-actions";
-      if (part.sameAs) {
-        const sBtn = document.createElement("button");
-        sBtn.type = "button";
-        sBtn.className = "same-toggle" + (pst.same ? " active" : "");
-        sBtn.textContent = (pst.same ? "✓ " : "□ ") + part.sameAs;
-        sBtn.onclick = () => {
-          pst.same = !pst.same;
-          if (pst.same) pst.colors = {};
-          renderForm();
-        };
-        partActions.appendChild(sBtn);
+      const sameOpts = getPartSameOptions(part, item);
+      if (sameOpts.length > 0) {
+        const activeTarget = pst.same ? (pst.sameTarget || sameOpts[0].key) : "";
+        sameOpts.forEach(opt => {
+          const isThisActive = pst.same && activeTarget === opt.key;
+          const sBtn = document.createElement("button");
+          sBtn.type = "button";
+          sBtn.className = "same-toggle" + (isThisActive ? " active" : "");
+          sBtn.textContent = (isThisActive ? "✓ " : "□ ") + opt.label;
+          sBtn.onclick = () => {
+            if (isThisActive) {
+              pst.same = false;
+              pst.sameTarget = "";
+            } else {
+              pst.same = true;
+              pst.sameTarget = opt.key;
+              pst.colors = {};
+            }
+            renderForm();
+          };
+          partActions.appendChild(sBtn);
+        });
       }
       const pClrBtn = document.createElement("button");
       pClrBtn.type = "button";
@@ -2067,6 +2257,7 @@ function renderForm() {
       pClrBtn.title = `清空「${part.label}」`;
       pClrBtn.onclick = () => {
         pst.same = false;
+        pst.sameTarget = "";
         pst.colors = {};
         renderForm();
       };
@@ -2201,17 +2392,23 @@ function saveCurrentRecord() {
   autoSyncIfEnabled();
 }
 
-function formatPartText(part, pst) {
+function formatPartText(part, pst, schema) {
   if (part.slots) {
     const arr = Array.isArray(pst.slots) ? pst.slots : [];
     const filled = arr.map((c, idx) => c ? `${idx + 1}${c}` : "").filter(Boolean);
     if (filled.length > 0) return filled.join("-");
-    // Fallback for legacy colors object
     const entries = Object.entries(pst.colors || {}).filter(([, v]) => v > 0);
     if (entries.length > 0) return entries.map(([c, v]) => v > 1 ? `${c}×${v}` : c).join("、");
     return "";
   }
-  if (pst.same) return part.sameAs;
+  if (pst.same) {
+    const opts = getPartSameOptions(part, schema);
+    if (pst.sameTarget) {
+      const matched = opts.find(o => o.key === pst.sameTarget);
+      if (matched) return matched.label;
+    }
+    return (opts[0] && opts[0].label) || part.sameAs || "同主色";
+  }
   const entries = Object.entries(pst.colors || {}).filter(([, v]) => v > 0);
   if (entries.length === 0) return "";
   return entries.map(([c, v]) => (part.multi || v > 1) ? `${c}×${v}` : c).join("、");
@@ -2221,7 +2418,7 @@ function formatEntryDetail(item, ent) {
   const partsDesc = [];
   item.parts.forEach(p => {
     const pst = getPartState(ent, p);
-    const txt = formatPartText(p, pst || { same: false, colors: {} });
+    const txt = formatPartText(p, pst || { same: false, sameTarget: "", colors: {} }, item);
     if (txt) partsDesc.push(`${p.label.replace(/ \(.*\)/, "")}:${txt}`);
   });
   let res = partsDesc.join(" / ");
@@ -2313,7 +2510,7 @@ function renderRecords() {
         <div class="record-top">
           <div>
             <div class="record-title">${escapeHtml(r.person)} <span style="font-size:13px; color:#B87D4B;">（共 ${r.totalQty} 件）</span></div>
-            <div class="record-meta">🏛️ ${escapeHtml(r.temple)} 📅 ${escapeHtml(r.date)}</div>
+            <div class="record-meta">🏛️ ${escapeHtml(r.temple)}　📅 ${escapeHtml(r.date)}</div>
           </div>
         </div>
         <div class="record-tags">${tags}</div>
@@ -2332,7 +2529,7 @@ function renderRecords() {
 function copyRecordToForm(id, keepCurrentMeta = false) {
   const rec = records.find(r => r.id === id);
   if (!rec) return;
-  editingId = null; // Important: create as NEW record, do not overwrite original
+  editingId = null;
 
   if (!keepCurrentMeta) {
     document.getElementById("metaTemple").value = rec.temple;
@@ -2441,7 +2638,6 @@ function confirmBatchCopy() {
   autoSyncIfEnabled();
   closeModal("batchCopyModal");
 
-  // Switch filter to newly copied temple/date so user immediately sees them
   if (targetTemple) document.getElementById("filterTempleRecords").value = targetTemple;
   document.getElementById("filterDateRecords").value = targetDate;
   document.getElementById("filterKeywordRecords").value = "";
@@ -2534,10 +2730,8 @@ function renderSummary() {
       const dateTag = (!fDate && r.date) ? ` [${r.date}]` : "";
       itemTotals[it.id].details.push(`<b>${escapeHtml(r.person)}</b>${dateTag} (×${ent.qty})：${escapeHtml(formatEntryDetail(it, ent))}`);
 
-      const firstPartKey = it.parts[0].key;
-      const baseColors = (ent.parts && ent.parts[firstPartKey] && ent.parts[firstPartKey].colors) || {};
       it.parts.forEach(p => {
-        const pst = getPartState(ent, p) || { same: false, colors: {} };
+        const pst = getPartState(ent, p) || { same: false, sameTarget: "", colors: {} };
         if (p.slots && Array.isArray(pst.slots)) {
           pst.slots.forEach(cName => {
             if (cName && colorCounts[cName] !== undefined) {
@@ -2545,7 +2739,7 @@ function renderSummary() {
             }
           });
         } else {
-          const src = pst.same ? baseColors : (pst.colors || {});
+          const src = resolvePartColors(it, ent, p.key);
           Object.entries(src).forEach(([cName, val]) => {
             if (colorCounts[cName] !== undefined && val > 0) {
               colorCounts[cName] += val * ent.qty;
@@ -2715,13 +2909,12 @@ function escapeHtml(str) {
   return String(str || "").replace(/[&<>"']/g, s => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[s]));
 }
 
-
 // ==========================================
 // Google Sheets Cloud Sync (Apps Script)
 // ==========================================
 const CLOUD_CFG_KEY = "lotus_tally_cloud_cfg_v1";
 const DEFAULT_CLOUD_URL = "https://script.google.com/macros/s/AKfycbzvC1oh0x73r-O8iNTb69Cphgl3hbDbL-zCLsJNp-q98CFYv7NfchMNuadKFGLGpxs5/exec";
-const GAS_CODE_TEXT = '// ==========================================\n// 參拜宮廟蓮花統計工具 — Google 試算表雲端同步腳本\n// ==========================================\nconst SHEET_NAME = "蓮花統計雲端資料";\nconst SYNC_TOKEN = ""; // 選填：若要加密碼保護，請在雙引號內輸入自訂密碼（如 "1234"）\n\nfunction getOrCreateSheet() {\n  const ss = SpreadsheetApp.getActiveSpreadsheet();\n  let sheet = ss.getSheetByName(SHEET_NAME);\n  if (!sheet) {\n    sheet = ss.insertSheet(SHEET_NAME);\n    const headers = ["紀錄ID", "參拜宮廟", "參拜日期", "填表人姓名", "總件數", "品項明細", "個人備註", "最後更新時間", "完整資料JSON"];\n    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);\n    sheet.getRange(1, 1, 1, headers.length).setFontWeight("bold").setBackground("#2C4A52").setFontColor("#FFFFFF");\n    sheet.setFrozenRows(1);\n    sheet.setColumnWidth(1, 160);\n    sheet.setColumnWidth(2, 120);\n    sheet.setColumnWidth(3, 110);\n    sheet.setColumnWidth(4, 100);\n    sheet.setColumnWidth(5, 70);\n    sheet.setColumnWidth(6, 360);\n    sheet.setColumnWidth(7, 160);\n    sheet.setColumnWidth(8, 160);\n    sheet.hideColumns(9);\n  }\n  return sheet;\n}\n\nfunction checkToken(token) {\n  if (!SYNC_TOKEN) return true;\n  return String(token || "") === String(SYNC_TOKEN);\n}\n\nfunction jsonOut(obj) {\n  return ContentService\n    .createTextOutput(JSON.stringify(obj))\n    .setMimeType(ContentService.MimeType.JSON);\n}\n\nfunction doGet(e) {\n  try {\n    const params = (e && e.parameter) ? e.parameter : {};\n    if (!checkToken(params.token)) {\n      return jsonOut({ ok: false, error: "同步密碼不正確" });\n    }\n    const action = params.action || "load";\n    const sheet = getOrCreateSheet();\n    if (action === "ping") {\n      return jsonOut({ ok: true, message: "連線成功", count: Math.max(0, sheet.getLastRow() - 1) });\n    }\n    const lastRow = sheet.getLastRow();\n    const records = [];\n    if (lastRow >= 2) {\n      const jsonCol = sheet.getRange(2, 9, lastRow - 1, 1).getValues();\n      for (let i = 0; i < jsonCol.length; i++) {\n        if (jsonCol[i][0]) {\n          try { records.push(JSON.parse(jsonCol[i][0])); } catch (err) {}\n        }\n      }\n    }\n    return jsonOut({ ok: true, records: records, count: records.length });\n  } catch (err) {\n    return jsonOut({ ok: false, error: String(err) });\n  }\n}\n\nfunction generateA4PdfFile(body) {\n  const folderName = "蓮花A4_PDF暫存區";\n  const folders = DriveApp.getFoldersByName(folderName);\n  const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);\n  const cutoff = new Date().getTime() - 24 * 60 * 60 * 1000;\n  const oldFiles = folder.getFiles();\n  while (oldFiles.hasNext()) {\n    const f = oldFiles.next();\n    if (f.getDateCreated().getTime() < cutoff) f.setTrashed(true);\n  }\n  const title = String(body.title || "參拜宮廟蓮花統計表");\n  const subtitle = String(body.subtitle || "");\n  const metaItems = Array.isArray(body.metaItems) ? body.metaItems : [];\n  const headers = Array.isArray(body.headers) ? body.headers : [];\n  const rows = Array.isArray(body.rows) ? body.rows : [];\n  const colorSummary = Array.isArray(body.colorSummary) ? body.colorSummary : [];\n  const note = String(body.note || "");\n  const esc = function(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); };\n  let metaHtml = metaItems.length > 0 ? "<div class=\\"meta\\">" + metaItems.map(function(m) { return "<span>" + esc(m) + "</span>"; }).join("") + "</div>" : "";\n  let thHtml = headers.map(function(h) { return "<th>" + esc(h) + "</th>"; }).join("");\n  let trHtml = rows.map(function(r) {\n    return "<tr>" + r.map(function(cell, idx) {\n      const cls = (idx === 0 || idx === 2 || cell === "□") ? " class=\\"c\\"" : "";\n      return "<td" + cls + ">" + esc(cell) + "</td>";\n    }).join("") + "</tr>";\n  }).join("");\n  let colorHtml = colorSummary.length > 0 ? "<div class=\\"colors\\"><b>各色使用統計：</b>" + colorSummary.map(function(c) { return "<span class=\\"badge\\">" + esc(c) + "</span>"; }).join("") + "</div>" : "";\n  let noteHtml = note ? "<div class=\\"note\\"><b>其他需求／備註：</b>" + esc(note) + "</div>" : "";\n  const fullHtml = "<!DOCTYPE html><html><head><meta charset=\\"UTF-8\\"><style>" +\n    "@page{size:A4 portrait;margin:10mm 12mm;}" +\n    "body{font-family:Noto Sans TC,Microsoft JhengHei,sans-serif;font-size:10.5pt;color:#111;margin:0;}" +\n    ".hdr{border-bottom:2px solid #2C4A52;padding-bottom:6px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:flex-end;}" +\n    ".hdr h1{font-size:16pt;color:#2C4A52;margin:0;}" +\n    ".sub{font-size:9pt;color:#555;}" +\n    ".meta{border:1px solid #94A3B8;background:#F4F7F7;padding:7px 10px;margin-bottom:10px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:10pt;}" +\n    "table{width:100%;border-collapse:collapse;margin-bottom:10px;font-size:9.8pt;}" +\n    "th{background:#2C4A52;color:#fff;padding:6px;border:1px solid #94A3B8;text-align:center;}" +\n    "td{padding:6px;border:1px solid #94A3B8;vertical-align:top;}" +\n    "td.c{text-align:center;font-weight:bold;}" +\n    "tr:nth-child(even) td{background:#F8FAFA;}" +\n    ".colors{margin-bottom:10px;font-size:9.5pt;line-height:1.8;}" +\n    ".badge{display:inline-block;border:1px solid #94A3B8;border-radius:4px;padding:1px 7px;margin-right:5px;background:#FAFAFA;font-weight:bold;}" +\n    ".note{border:1px solid #94A3B8;padding:7px 10px;margin-bottom:10px;background:#FAFAFA;}" +\n    ".ftr{border-top:1px dashed #94A3B8;padding-top:8px;margin-top:12px;display:flex;justify-content:space-between;font-size:9.5pt;color:#444;}" +\n    "</style></head><body>" +\n    "<div class=\\"hdr\\"><h1>" + esc(title) + "</h1><span class=\\"sub\\">" + esc(subtitle) + "</span></div>" +\n    metaHtml + "<table><thead><tr>" + thHtml + "</tr></thead><tbody>" + trHtml + "</tbody></table>" +\n    colorHtml + noteHtml +\n    "<div class=\\"ftr\\"><span>核對人簽名：________________</span><span>完成確認：□ 已備料 □ 已裝箱</span></div>" +\n    "</body></html>";\n  const fname = String(body.filename || "蓮花統計.pdf");\n  const htmlBlob = Utilities.newBlob(fullHtml, "text/html", "temp.html");\n  const pdfBlob = htmlBlob.getAs("application/pdf").setName(fname);\n  const file = folder.createFile(pdfBlob);\n  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);\n  return { ok: true, downloadUrl: "https://drive.google.com/uc?export=download&id=" + file.getId(), fileName: fname };\n}\n\nfunction doPost(e) {\n  try {\n    const body = JSON.parse(e.postData.contents || "{}");\n    if (!checkToken(body.token)) {\n      return jsonOut({ ok: false, error: "同步密碼不正確" });\n    }\n    if (body.action === "generatePdf") {\n      return jsonOut(generateA4PdfFile(body));\n    }\n    const records = Array.isArray(body.records) ? body.records : [];\n    const sheet = getOrCreateSheet();\n    const lastRow = sheet.getLastRow();\n    if (lastRow >= 2) {\n      sheet.getRange(2, 1, lastRow - 1, 9).clearContent();\n    }\n    if (records.length > 0) {\n      const rows = records.map(function(r) {\n        return [\n          r.id || "",\n          r.temple || "",\n          r.date || "",\n          r.person || "",\n          r.totalQty || 0,\n          r.summaryText || "",\n          r.note || "",\n          r.updatedAt || "",\n          JSON.stringify(r)\n        ];\n      });\n      sheet.getRange(2, 1, rows.length, 9).setValues(rows);\n    }\n    return jsonOut({ ok: true, saved: records.length });\n  } catch (err) {\n    return jsonOut({ ok: false, error: String(err) });\n  }\n}';
+const GAS_CODE_TEXT = '// ==========================================\n// 參拜宮廟蓮花統計工具 — Google 試算表雲端同步腳本\n// ==========================================\nconst SHEET_NAME = "蓮花統計雲端資料";\nconst SYNC_TOKEN = ""; // 選填：若要加密碼保護，請在雙引號內輸入自訂密碼（如 "1234"）\n\nfunction getOrCreateSheet() {\n  const ss = SpreadsheetApp.getActiveSpreadsheet();\n  let sheet = ss.getSheetByName(SHEET_NAME);\n  if (!sheet) {\n    sheet = ss.insertSheet(SHEET_NAME);\n    const headers = ["紀錄ID", "參拜宮廟", "參拜日期", "填表人姓名", "總件數", "品項明細", "個人備註", "最後更新時間", "完整資料JSON"];\n    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);\n    sheet.getRange(1, 1, 1, headers.length).setFontWeight("bold").setBackground("#2C4A52").setFontColor("#FFFFFF");\n    sheet.setFrozenRows(1);\n    sheet.setColumnWidth(1, 160);\n    sheet.setColumnWidth(2, 120);\n    sheet.setColumnWidth(3, 110);\n    sheet.setColumnWidth(4, 100);\n    sheet.setColumnWidth(5, 70);\n    sheet.setColumnWidth(6, 360);\n    sheet.setColumnWidth(7, 160);\n    sheet.setColumnWidth(8, 160);\n    sheet.hideColumns(9);\n  }\n  return sheet;\n}\n\nfunction checkToken(token) {\n  if (!SYNC_TOKEN) return true;\n  return String(token || "") === String(SYNC_TOKEN);\n}\n\nfunction jsonOut(obj) {\n  return ContentService\n    .createTextOutput(JSON.stringify(obj))\n    .setMimeType(ContentService.MimeType.JSON);\n}\n\nfunction doGet(e) {\n  try {\n    const params = (e && e.parameter) ? e.parameter : {};\n    if (!checkToken(params.token)) {\n      return jsonOut({ ok: false, error: "同步密碼不正確" });\n    }\n    const action = params.action || "load";\n    const sheet = getOrCreateSheet();\n    if (action === "ping") {\n      return jsonOut({ ok: true, message: "連線成功", count: Math.max(0, sheet.getLastRow() - 1) });\n    }\n    const lastRow = sheet.getLastRow();\n    const records = [];\n    if (lastRow >= 2) {\n      const jsonCol = sheet.getRange(2, 9, lastRow - 1, 1).getValues();\n      for (let i = 0; i < jsonCol.length; i++) {\n        if (jsonCol[i][0]) {\n          try { records.push(JSON.parse(jsonCol[i][0])); } catch (err) {}\n        }\n      }\n    }\n    return jsonOut({ ok: true, records: records, count: records.length });\n  } catch (err) {\n    return jsonOut({ ok: false, error: String(err) });\n  }\n}\n\nfunction generateA4PdfFile(body) {\n  const folderName = "蓮花A4_PDF暫存區";\n  const folders = DriveApp.getFoldersByName(folderName);\n  const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);\n  const cutoff = new Date().getTime() - 24 * 60 * 60 * 1000;\n  const oldFiles = folder.getFiles();\n  while (oldFiles.hasNext()) {\n    const f = oldFiles.next();\n    if (f.getDateCreated().getTime() < cutoff) f.setTrashed(true);\n  }\n  const title = String(body.title || "參拜宮廟蓮花統計表");\n  const subtitle = String(body.subtitle || "");\n  const metaItems = Array.isArray(body.metaItems) ? body.metaItems : [];\n  const headers = Array.isArray(body.headers) ? body.headers : [];\n  const rows = Array.isArray(body.rows) ? body.rows : [];\n  const colorSummary = Array.isArray(body.colorSummary) ? body.colorSummary : [];\n  const note = String(body.note || "");\n  const esc = function(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); };\n  let metaHtml = metaItems.length > 0 ? "<div class=\\"meta\\">" + metaItems.map(function(m) { return "<span>" + esc(m) + "</span>"; }).join("") + "</div>" : "";\n  let thHtml = headers.map(function(h) { return "<th>" + esc(h) + "</th>"; }).join("");\n  let trHtml = rows.map(function(r) {\n    return "<tr>" + r.map(function(cell, idx) {\n      const cls = (idx === 0 || idx === 2 || cell === "□") ? " class=\\"c\\"" : "";\n      return "<td" + cls + ">" + esc(cell) + "</td>";\n    }).join("") + "</tr>";\n  }).join("");\n  let colorHtml = colorSummary.length > 0 ? "<div class=\\"colors\\"><b>各色使用統計：</b>" + colorSummary.map(function(c) { return "<span class=\\"badge\\">" + esc(c) + "</span>"; }).join("") + "</div>" : "";\n  let noteHtml = note ? "<div class=\\"note\\"><b>其他需求／備註：</b>" + esc(note) + "</div>" : "";\n  const fullHtml = "<!DOCTYPE html><html><head><meta charset=\\"UTF-8\\"><style>" +\n    "@page{size:A4 portrait;margin:10mm 12mm;}" +\n    "body{font-family:Noto Sans TC,Microsoft JhengHei,sans-serif;font-size:10.5pt;color:#111;margin:0;}" +\n    ".hdr{border-bottom:2px solid #2C4A52;padding-bottom:6px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:flex-end;}" +\n    ".hdr h1{font-size:16pt;color:#2C4A52;margin:0;}" +\n    ".sub{font-size:9pt;color:#555;}" +\n    ".meta{border:1px solid #94A3B8;background:#F4F7F7;padding:7px 10px;margin-bottom:10px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:10pt;}" +\n    "table{width:100%;border-collapse:collapse;margin-bottom:10px;font-size:9.8pt;}" +\n    "th{background:#2C4A52;color:#fff;padding:6px;border:1px solid #94A3B8;text-align:center;}" +\n    "td{padding:6px;border:1px solid #94A3B8;vertical-align:top;}" +\n    "td.c{text-align:center;font-weight:bold;}" +\n    "tr:nth-child(even) td{background:#F8FAFA;}" +\n    ".colors{margin-bottom:10px;font-size:9.5pt;line-height:1.8;}" +\n    ".badge{display:inline-block;border:1px solid #94A3B8;border-radius:4px;padding:1px 7px;margin-right:5px;background:#FAFAFA;font-weight:bold;}" +\n    ".note{border:1px solid #94A3B8;padding:7px 10px;margin-bottom:10px;background:#FAFAFA;}" +\n    ".ftr{border-top:1px dashed #94A3B8;padding-top:8px;margin-top:12px;display:flex;justify-content:space-between;font-size:9.5pt;color:#444;}" +\n    "</style></head><body>" +\n    "<div class=\\"hdr\\"><h1>" + esc(title) + "</h1><span class=\\"sub\\">" + esc(subtitle) + "</span></div>" +\n    metaHtml + "<table><thead><tr>" + thHtml + "</tr></thead><tbody>" + trHtml + "</tbody></table>" +\n    colorHtml + noteHtml +\n    "<div class=\\"ftr\\"><span>核對人簽名：________________</span><span>完成確認：□ 已備料　□ 已裝箱</span></div>" +\n    "</body></html>";\n  const fname = String(body.filename || "蓮花統計.pdf");\n  const htmlBlob = Utilities.newBlob(fullHtml, "text/html", "temp.html");\n  const pdfBlob = htmlBlob.getAs("application/pdf").setName(fname);\n  const file = folder.createFile(pdfBlob);\n  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);\n  return { ok: true, downloadUrl: "https://drive.google.com/uc?export=download&id=" + file.getId(), fileName: fname };\n}\n\nfunction doPost(e) {\n  try {\n    const body = JSON.parse(e.postData.contents || "{}");\n    if (!checkToken(body.token)) {\n      return jsonOut({ ok: false, error: "同步密碼不正確" });\n    }\n    if (body.action === "generatePdf") {\n      return jsonOut(generateA4PdfFile(body));\n    }\n    const records = Array.isArray(body.records) ? body.records : [];\n    const sheet = getOrCreateSheet();\n    const lastRow = sheet.getLastRow();\n    if (lastRow >= 2) {\n      sheet.getRange(2, 1, lastRow - 1, 9).clearContent();\n    }\n    if (records.length > 0) {\n      const rows = records.map(function(r) {\n        return [\n          r.id || "",\n          r.temple || "",\n          r.date || "",\n          r.person || "",\n          r.totalQty || 0,\n          r.summaryText || "",\n          r.note || "",\n          r.updatedAt || "",\n          JSON.stringify(r)\n        ];\n      });\n      sheet.getRange(2, 1, rows.length, 9).setValues(rows);\n    }\n    return jsonOut({ ok: true, saved: records.length });\n  } catch (err) {\n    return jsonOut({ ok: false, error: String(err) });\n  }\n}';
 
 let cloudCfg = { url: DEFAULT_CLOUD_URL, token: "", autoSync: true, lastSync: "" };
 
@@ -2831,7 +3024,6 @@ async function apiCloudPost(recordList) {
     token: cloudCfg.token || "",
     records: recordList.map(r => Object.assign({}, r, { summaryText: buildRecordSummaryText(r) }))
   };
-  // Use text/plain to avoid CORS preflight OPTIONS with Google Apps Script
   const resp = await fetch(cloudCfg.url, {
     method: "POST",
     redirect: "follow",
@@ -2970,7 +3162,6 @@ function copyGasCode() {
   }
 }
 
-
 // ==========================================
 // A4 PDF Preview & Offline Pure-JS PDF Generator
 // ==========================================
@@ -2990,14 +3181,12 @@ function getRecordColorStats(r) {
   getRecordEntries(r).forEach(ent => {
     const it = SCHEMA_MAP[ent.itemId];
     if (!it || ent.qty <= 0) return;
-    const firstPartKey = it.parts[0].key;
-    const baseColors = (ent.parts && ent.parts[firstPartKey] && ent.parts[firstPartKey].colors) || {};
     it.parts.forEach(p => {
-      const pst = getPartState(ent, p) || { same: false, colors: {} };
+      const pst = getPartState(ent, p) || { same: false, sameTarget: "", colors: {} };
       if (p.slots && Array.isArray(pst.slots)) {
         pst.slots.forEach(cName => { if (cName && cMap[cName] !== undefined) cMap[cName] += ent.qty; });
       } else {
-        const src = pst.same ? baseColors : (pst.colors || {});
+        const src = resolvePartColors(it, ent, p.key);
         Object.entries(src).forEach(([cName, val]) => {
           if (cMap[cName] !== undefined && val > 0) cMap[cName] += val * ent.qty;
         });
@@ -3058,7 +3247,7 @@ function buildSingleRecordA4Html(r, showCheckCol) {
       ${r.note ? `<div class="a4-note-box"><b>其他需求／備註：</b>${escapeHtml(r.note)}</div>` : ''}
       <div class="a4-footer-sign">
         <span>核對人簽名：________________</span>
-        <span>完成確認：□ 已備料 □ 已裝箱</span>
+        <span>完成確認：□ 已備料　□ 已裝箱</span>
       </div>
     </div>
   `;
@@ -3085,14 +3274,12 @@ function buildSummaryA4Html(showCheckCol) {
       const dateTag = (!fDate && r.date) ? ` [${r.date}]` : "";
       itemTotals[it.id].details.push(`<b>${escapeHtml(r.person)}</b>${dateTag} (×${ent.qty})：${escapeHtml(formatEntryDetail(it, ent))}`);
 
-      const firstPartKey = it.parts[0].key;
-      const baseColors = (ent.parts && ent.parts[firstPartKey] && ent.parts[firstPartKey].colors) || {};
       it.parts.forEach(p => {
-        const pst = getPartState(ent, p) || { same: false, colors: {} };
+        const pst = getPartState(ent, p) || { same: false, sameTarget: "", colors: {} };
         if (p.slots && Array.isArray(pst.slots)) {
           pst.slots.forEach(cName => { if (cName && colorCounts[cName] !== undefined) colorCounts[cName] += ent.qty; });
         } else {
-          const src = pst.same ? baseColors : (pst.colors || {});
+          const src = resolvePartColors(it, ent, p.key);
           Object.entries(src).forEach(([cName, val]) => {
             if (colorCounts[cName] !== undefined && val > 0) colorCounts[cName] += val * ent.qty;
           });
@@ -3147,7 +3334,7 @@ function buildSummaryA4Html(showCheckCol) {
     <div class="a4-color-grid">${colorCells}</div>
     <div class="a4-footer-sign">
       <span>總計核對：________________</span>
-      <span>備料進度：□ 待備料 □ 製作中 □ 已完成</span>
+      <span>備料進度：□ 待備料　□ 製作中　□ 已完成</span>
     </div>
   `;
 }
@@ -3283,7 +3470,7 @@ function executeA4Print() {
 }
 
 // ---------- Pure-JS Offline Canvas-to-A4-PDF Engine ----------
-const PDF_W_PX = 1240; // A4 @ 150 DPI
+const PDF_W_PX = 1240;
 const PDF_H_PX = 1754;
 const PDF_PAD_X = 64;
 const PDF_PAD_Y = 64;
@@ -3386,7 +3573,6 @@ function renderSingleRecordToPages(pages, r, showCheckCol, forceNewPage) {
 
   drawDocHeader(page, false);
 
-  // Meta bar
   const metaH = 54;
   drawCanvasRoundedRect(page.ctx, PDF_PAD_X, page.y, PDF_CONTENT_W, metaH, 8, "#F4F7F7", "#CBD5E1");
   const metaCols = [
@@ -3404,7 +3590,6 @@ function renderSingleRecordToPages(pages, r, showCheckCol, forceNewPage) {
   });
   page.y += metaH + 16;
 
-  // Table columns
   const cols = showCheckCol
     ? [
         { label: "項次", w: 72, align: "center" },
@@ -3466,13 +3651,11 @@ function renderSingleRecordToPages(pages, r, showCheckCol, forceNewPage) {
         x += c.w;
       });
 
-      // Col 0: idx
       page.ctx.fillStyle = "#1F2933";
       page.ctx.font = `20px ${PDF_FONT}`;
       page.ctx.textAlign = "center";
       page.ctx.fillText(String(idx + 1), PDF_PAD_X + cols[0].w / 2, page.y + (rowH - 22) / 2);
 
-      // Col 1: item name
       page.ctx.textAlign = "left";
       page.ctx.font = `bold 20px ${PDF_FONT}`;
       const nameStartY = page.y + (rowH - nameLines.length * lineH) / 2 + 2;
@@ -3480,13 +3663,11 @@ function renderSingleRecordToPages(pages, r, showCheckCol, forceNewPage) {
         page.ctx.fillText(ln, PDF_PAD_X + cols[0].w + 10, nameStartY + li * lineH);
       });
 
-      // Col 2: qty
       page.ctx.textAlign = "center";
       page.ctx.fillStyle = "#2C4A52";
       page.ctx.font = `bold 22px ${PDF_FONT}`;
       page.ctx.fillText(String(ent.qty), PDF_PAD_X + cols[0].w + cols[1].w + cols[2].w / 2, page.y + (rowH - 24) / 2);
 
-      // Col 3: detail
       page.ctx.textAlign = "left";
       page.ctx.fillStyle = "#1F2933";
       page.ctx.font = `20px ${PDF_FONT}`;
@@ -3495,7 +3676,6 @@ function renderSingleRecordToPages(pages, r, showCheckCol, forceNewPage) {
         page.ctx.fillText(ln, PDF_PAD_X + cols[0].w + cols[1].w + cols[2].w + 11, detStartY + li * lineH);
       });
 
-      // Col 4: checkbox
       if (showCheckCol) {
         const cx = PDF_PAD_X + cols[0].w + cols[1].w + cols[2].w + cols[3].w + cols[4].w / 2;
         const boxY = page.y + (rowH - 22) / 2;
@@ -3517,7 +3697,6 @@ function renderSingleRecordToPages(pages, r, showCheckCol, forceNewPage) {
 
   page.y += 16;
 
-  // Color summary badges
   const cMap = getRecordColorStats(r);
   const usedColors = COLORS.filter(c => cMap[c.name] > 0);
   if (usedColors.length > 0) {
@@ -3548,7 +3727,6 @@ function renderSingleRecordToPages(pages, r, showCheckCol, forceNewPage) {
     page.y = by + 46;
   }
 
-  // Note box
   if (r.note) {
     page.ctx.font = `20px ${PDF_FONT}`;
     const noteLines = wrapCanvasText(page.ctx, `其他需求／備註：${r.note}`, PDF_CONTENT_W - 28);
@@ -3565,7 +3743,6 @@ function renderSingleRecordToPages(pages, r, showCheckCol, forceNewPage) {
     page.y += noteH + 16;
   }
 
-  // Footer signature
   if (page.y + 52 > PDF_H_PX - PDF_PAD_Y) {
     page = createPdfPageCanvas();
     pages.push(page);
@@ -3583,7 +3760,7 @@ function renderSingleRecordToPages(pages, r, showCheckCol, forceNewPage) {
   page.ctx.textAlign = "left";
   page.ctx.fillText("核對人簽名：______________________", PDF_PAD_X, page.y);
   page.ctx.textAlign = "right";
-  page.ctx.fillText("完成確認：□ 已備料  □ 已裝箱", PDF_W_PX - PDF_PAD_X, page.y);
+  page.ctx.fillText("完成確認：□ 已備料　　□ 已裝箱", PDF_W_PX - PDF_PAD_X, page.y);
   page.ctx.textAlign = "left";
   page.y += 34;
 }
@@ -3608,14 +3785,12 @@ function renderSummaryToPages(pages, showCheckCol) {
       const dateTag = (!fDate && r.date) ? ` [${r.date}]` : "";
       itemTotals[it.id].details.push(`${r.person}${dateTag} (×${ent.qty})：${formatEntryDetail(it, ent)}`);
 
-      const firstPartKey = it.parts[0].key;
-      const baseColors = (ent.parts && ent.parts[firstPartKey] && ent.parts[firstPartKey].colors) || {};
       it.parts.forEach(p => {
-        const pst = getPartState(ent, p) || { same: false, colors: {} };
+        const pst = getPartState(ent, p) || { same: false, sameTarget: "", colors: {} };
         if (p.slots && Array.isArray(pst.slots)) {
           pst.slots.forEach(cName => { if (cName && colorCounts[cName] !== undefined) colorCounts[cName] += ent.qty; });
         } else {
-          const src = pst.same ? baseColors : (pst.colors || {});
+          const src = resolvePartColors(it, ent, p.key);
           Object.entries(src).forEach(([cName, val]) => {
             if (colorCounts[cName] !== undefined && val > 0) colorCounts[cName] += val * ent.qty;
           });
@@ -3647,7 +3822,6 @@ function renderSummaryToPages(pages, showCheckCol) {
 
   drawSumHeader(page, false);
 
-  // Meta bar
   const metaH = 54;
   drawCanvasRoundedRect(page.ctx, PDF_PAD_X, page.y, PDF_CONTENT_W, metaH, 8, "#F4F7F7", "#CBD5E1");
   const metaCols = [
@@ -3743,7 +3917,6 @@ function renderSummaryToPages(pages, showCheckCol) {
 
   page.y += 20;
 
-  // 13-color frequency grid
   if (page.y + 210 > PDF_H_PX - PDF_PAD_Y) {
     page = createPdfPageCanvas();
     pages.push(page);
@@ -3773,7 +3946,6 @@ function renderSummaryToPages(pages, showCheckCol) {
   });
   page.y += Math.ceil(COLORS.length / gridCols) * (boxH + gap) + 18;
 
-  // Footer
   page.ctx.strokeStyle = "#94A3B8";
   page.ctx.setLineDash([6, 6]);
   page.ctx.beginPath();
@@ -3786,7 +3958,7 @@ function renderSummaryToPages(pages, showCheckCol) {
   page.ctx.font = `19px ${PDF_FONT}`;
   page.ctx.fillText("總計核對：______________________", PDF_PAD_X, page.y);
   page.ctx.textAlign = "right";
-  page.ctx.fillText("備料進度：□ 待備料 □ 製作中 □ 已完成", PDF_W_PX - PDF_PAD_X, page.y);
+  page.ctx.fillText("備料進度：□ 待備料　□ 製作中　□ 已完成", PDF_W_PX - PDF_PAD_X, page.y);
   page.ctx.textAlign = "left";
 }
 
@@ -3807,20 +3979,17 @@ function buildMultiPagePdfBlob(canvases) {
 
   pushStr("%PDF-1.4\n%\xFF\xFF\xFF\xFF\n");
 
-  const objOffsets = [0]; // 1-indexed object offsets
+  const objOffsets = [0];
   const n = canvases.length;
   const pageIds = [];
   for (let i = 0; i < n; i++) pageIds.push(5 + i * 3);
 
-  // 1: Catalog
   objOffsets.push(offset);
   pushStr("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
 
-  // 2: Pages
   objOffsets.push(offset);
   pushStr(`2 0 obj\n<< /Type /Pages /Kids [${pageIds.map(id => id + " 0 R").join(" ")}] /Count ${n} >>\nendobj\n`);
 
-  // For each page: Image XObject, Content Stream, Page Object
   for (let i = 0; i < n; i++) {
     const cv = canvases[i];
     const dataUrl = cv.toDataURL("image/jpeg", 0.92);
@@ -3829,23 +3998,19 @@ function buildMultiPagePdfBlob(canvases) {
     const contentId = 4 + i * 3;
     const pageId = 5 + i * 3;
 
-    // Image XObject
     objOffsets.push(offset);
     pushStr(`${imgId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${cv.width} /Height ${cv.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`);
     pushBytes(jpegBytes);
     pushStr("\nendstream\nendobj\n");
 
-    // Content Stream (fit image to A4 595 x 842 pt)
     const streamCmd = "q\n595 0 0 842 0 0 cm\n/Im0 Do\nQ\n";
     objOffsets.push(offset);
     pushStr(`${contentId} 0 obj\n<< /Length ${streamCmd.length} >>\nstream\n${streamCmd}endstream\nendobj\n`);
 
-    // Page Object
     objOffsets.push(offset);
     pushStr(`${pageId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 ${imgId} 0 R >> >> /Contents ${contentId} 0 R >>\nendobj\n`);
   }
 
-  // Cross-reference table
   const xrefOffset = offset;
   pushStr(`xref\n0 ${objOffsets.length}\n`);
   pushStr("0000000000 65535 f \n");
@@ -3975,14 +4140,12 @@ function buildCurrentA4StructuredPayload() {
         itemTotals[it.id].qty += ent.qty;
         const dateTag = (!fDate && r.date) ? ` [${r.date}]` : "";
         itemTotals[it.id].details.push(`${r.person}${dateTag} (×${ent.qty})：${formatEntryDetail(it, ent)}`);
-        const firstPartKey = it.parts[0].key;
-        const baseColors = (ent.parts && ent.parts[firstPartKey] && ent.parts[firstPartKey].colors) || {};
         it.parts.forEach(p => {
-          const pst = getPartState(ent, p) || { same: false, colors: {} };
+          const pst = getPartState(ent, p) || { same: false, sameTarget: "", colors: {} };
           if (p.slots && Array.isArray(pst.slots)) {
             pst.slots.forEach(cName => { if (cName && colorCounts[cName] !== undefined) colorCounts[cName] += ent.qty; });
           } else {
-            const src = pst.same ? baseColors : (pst.colors || {});
+            const src = resolvePartColors(it, ent, p.key);
             Object.entries(src).forEach(([cName, val]) => {
               if (colorCounts[cName] !== undefined && val > 0) colorCounts[cName] += val * ent.qty;
             });
