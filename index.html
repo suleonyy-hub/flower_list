@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#2C4A52">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>參拜宮廟蓮花統計工具 v19.1</title>
+<title>參拜宮廟蓮花統計工具 v19.4</title>
 <style>
   :root {
     --primary: #2C4A52;
@@ -371,6 +371,60 @@
   }
   .item-card.open .item-body {
     display: block;
+  }
+
+  /* Sub-style checkbox switcher inside Item: 富貴蓮(4片) / 掌心蓮(8片) */
+  .substyle-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    background: #E8F1F2;
+    border: 1.5px solid #B5CDD2;
+    border-radius: 9px;
+    padding: 9px 12px;
+    margin-bottom: 10px;
+  }
+  .substyle-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--primary);
+  }
+  .substyle-btns {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .substyle-chk-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border: 1.5px solid var(--primary);
+    background: #fff;
+    color: var(--primary);
+    font-size: 14px;
+    font-weight: 700;
+    padding: 6px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.12s;
+  }
+  .substyle-chk-label input[type="checkbox"] {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    accent-color: var(--primary);
+    cursor: pointer;
+  }
+  .substyle-chk-label.active {
+    background: var(--primary);
+    color: #fff;
+    box-shadow: 0 2px 6px rgba(44,74,82,0.22);
+  }
+  .substyle-chk-label.active input[type="checkbox"] {
+    accent-color: #fff;
   }
 
   /* Quick Link Bar inside Item */
@@ -1196,7 +1250,7 @@
   <div class="header-top">
     <div class="title-wrap">
       <h1>🪷 蓮花樣式顏色統計工具</h1>
-      <span class="version-tag" id="appVersionTag">v19.1</span>
+      <span class="version-tag" id="appVersionTag">v19.4</span>
     </div>
     <div class="header-right">
       <button type="button" class="cloud-btn" onclick="openCloudModal()" title="Google 試算表雲端同步">
@@ -1527,11 +1581,12 @@ const ITEMS_SCHEMA = [
   {
     id: "bodhi",
     name: "菩提百合花盤",
-    sub: "花/葉點擊可累計 1~4，寶璃珠與三教令同色",
+    sub: "花/葉/三教令依點選順序顯示 1, 2, 3…，寶璃珠單選 1 色",
     parts: [
       { key: "flower", label: "花 (選4朵)", multi: true, max: 4 },
-      { key: "leaf", label: "葉 (選2片)", multi: true, max: 4 },
-      { key: "mother_sanjiao", label: "寶璃珠／三教令", multi: false },
+      { key: "leaf", label: "葉 (選2片)", multi: true, max: 2 },
+      { key: "bead", label: "1. 寶璃珠 (選擇一個顏色)", multi: true, max: 1 },
+      { key: "sanjiao", label: "2. 三教令 (可選擇兩個顏色)", multi: true, max: 2 },
     ]
   },
   {
@@ -1640,8 +1695,18 @@ const ITEMS_SCHEMA = [
     ]
   },
   {
+    id: "energy_lotus",
+    name: "能量寶璃花",
+    sub: "第一項 富貴蓮(4片)、第二項 掌心蓮(8片)（允許重色，點選顏色依序填入編號）",
+    parts: [
+      { key: "fugui_petals", label: "1. 富貴蓮(4片)", slots: 4 },
+      { key: "palm_petals", label: "2. 掌心蓮(8片)", slots: 8 }
+    ]
+  },
+  {
     id: "fugui_lotus",
     name: "能量寶璃花 — 富貴蓮",
+    hiddenInPicker: true,
     sub: "4 片花瓣編號勾選（允許重色，點選顏色依序填入 1～4）",
     parts: [
       { key: "petals", label: "花瓣配色 (4片)", slots: 4 },
@@ -1650,6 +1715,7 @@ const ITEMS_SCHEMA = [
   {
     id: "palm_lotus",
     name: "能量寶璃花 — 掌心蓮",
+    hiddenInPicker: true,
     sub: "8 片花瓣編號勾選（允許重色，點選顏色依序填入 1～8）",
     parts: [
       { key: "petals", label: "花瓣配色 (8片)", slots: 8 },
@@ -1662,23 +1728,104 @@ ITEMS_SCHEMA.forEach(it => { SCHEMA_MAP[it.id] = it; });
 const COLOR_MAP = {};
 COLORS.forEach(c => { COLOR_MAP[c.name] = c; });
 
-const APP_VERSION = "v19.1";
+const APP_VERSION = "v19.4";
 const STORAGE_KEY = "lotus_tally_records_v1";
 let records = [];
 let editingId = null;
 let formEntries = [];
 
-function createEntry(itemId, qty = 1, open = true) {
+function getEntrySubStyleKey(ent, schema) {
+  const it = schema || SCHEMA_MAP[ent.itemId];
+  if (!it || !it.subStyles) return "";
+  return (ent.subStyle && it.subStyles[ent.subStyle]) ? ent.subStyle : (it.defaultSubStyle || Object.keys(it.subStyles)[0]);
+}
+
+function getEntryDisplayName(ent, schema) {
+  const it = schema || SCHEMA_MAP[ent.itemId];
+  if (!it) return "";
+  if (it.subStyles) {
+    const sk = getEntrySubStyleKey(ent, it);
+    const subObj = it.subStyles[sk];
+    if (subObj) return `${it.name} — ${subObj.checkLabel || `${subObj.name}(${subObj.slots}片)`}`;
+  }
+  return it.name;
+}
+
+function getEffectivePart(ent, part, schema) {
+  const it = schema || SCHEMA_MAP[ent.itemId];
+  if (part.dynamicSlots && it && it.subStyles) {
+    const sk = getEntrySubStyleKey(ent, it);
+    const subObj = it.subStyles[sk] || Object.values(it.subStyles)[0];
+    return Object.assign({}, part, {
+      slots: subObj.slots,
+      label: subObj.label || `${subObj.name}花瓣配色 (${subObj.slots}片)`
+    });
+  }
+  return part;
+}
+
+// 取得部位的顏色順序陣列（支援舊版 {黃:1, 紅:1} 自動轉為 ['黃', '紅']）
+function getPartColorSequence(pst) {
+  if (!pst) return [];
+  if (Array.isArray(pst.seq)) return pst.seq;
+  const arr = [];
+  if (pst.colors && typeof pst.colors === "object") {
+    Object.entries(pst.colors).forEach(([cName, cnt]) => {
+      const n = Number(cnt) || 0;
+      for (let i = 0; i < n; i++) arr.push(cName);
+    });
+  }
+  return arr;
+}
+
+function syncSeqToColorsObj(pst) {
+  const seq = Array.isArray(pst.seq) ? pst.seq : [];
+  const obj = {};
+  seq.forEach(c => {
+    if (c) obj[c] = (obj[c] || 0) + 1;
+  });
+  pst.colors = obj;
+}
+
+function switchEntrySubStyle(entryId, newSubStyle) {
+  const ent = formEntries.find(e => e.entryId === entryId);
+  if (!ent) return;
+  const schema = SCHEMA_MAP[ent.itemId];
+  if (!schema || !schema.subStyles || !schema.subStyles[newSubStyle]) return;
+  const oldSubStyle = getEntrySubStyleKey(ent, schema);
+  if (oldSubStyle === newSubStyle) return;
+
+  ent.subStyle = newSubStyle;
+  const targetSlots = schema.subStyles[newSubStyle].slots;
+  if (!ent.parts.petals) {
+    ent.parts.petals = { same: false, colors: {}, slots: Array(targetSlots).fill(""), activeSlot: 0 };
+  } else {
+    const cur = Array.isArray(ent.parts.petals.slots) ? ent.parts.petals.slots : [];
+    const nextSlots = Array(targetSlots).fill("");
+    for (let i = 0; i < Math.min(cur.length, targetSlots); i++) {
+      nextSlots[i] = cur[i] || "";
+    }
+    ent.parts.petals.slots = nextSlots;
+    ent.parts.petals.activeSlot = nextSlots.indexOf("");
+  }
+  renderForm();
+}
+
+function createEntry(itemId, qty = 1, open = true, subStyle = "") {
   const schema = SCHEMA_MAP[itemId];
+  const resolvedSub = schema.subStyles ? (subStyle || schema.defaultSubStyle || Object.keys(schema.subStyles)[0]) : "";
   const parts = {};
-  schema.parts.forEach(p => {
+  schema.parts.forEach(rawP => {
+    const p = (rawP.dynamicSlots && schema.subStyles)
+      ? Object.assign({}, rawP, { slots: schema.subStyles[resolvedSub].slots })
+      : rawP;
     if (p.slots) {
       parts[p.key] = { same: false, colors: {}, slots: Array(p.slots).fill(""), activeSlot: 0 };
     } else {
-      parts[p.key] = { same: false, sameTarget: "", colors: {} };
+      parts[p.key] = { same: false, sameTarget: "", colors: {}, seq: [] };
     }
   });
-  return {
+  const res = {
     entryId: "ent_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
     itemId,
     qty,
@@ -1687,6 +1834,8 @@ function createEntry(itemId, qty = 1, open = true) {
     note: "",
     parts
   };
+  if (resolvedSub) res.subStyle = resolvedSub;
+  return res;
 }
 
 function getPartSameOptions(part, schema) {
@@ -1754,35 +1903,59 @@ function clearAllLinks(entryId) {
 }
 
 function normalizeEntryParts(ent) {
-  if (!ent || !ent.parts) return ent;
-  if (ent.itemId === "bodhi" && !ent.parts.mother_sanjiao) {
-    const mergedColors = {};
-    const mCols = (ent.parts.mother && ent.parts.mother.colors) || {};
-    const sCols = (ent.parts.sanjiao && ent.parts.sanjiao.colors) || {};
-    Object.keys(mCols).forEach(k => { if (mCols[k] > 0) mergedColors[k] = 1; });
-    if (Object.keys(mergedColors).length === 0) {
-      Object.keys(sCols).forEach(k => { if (sCols[k] > 0) mergedColors[k] = 1; });
+  if (!ent) return ent;
+  if (!ent.parts) ent.parts = {};
+  if (ent.itemId === "fugui_lotus") {
+    ent.itemId = "energy_lotus";
+    if (ent.parts.petals && !ent.parts.fugui_petals) {
+      ent.parts.fugui_petals = ent.parts.petals;
+      delete ent.parts.petals;
     }
-    ent.parts.mother_sanjiao = { same: false, colors: mergedColors };
-    delete ent.parts.mother;
-    delete ent.parts.sanjiao;
+  } else if (ent.itemId === "palm_lotus") {
+    ent.itemId = "energy_lotus";
+    if (ent.parts.petals && !ent.parts.palm_petals) {
+      ent.parts.palm_petals = ent.parts.petals;
+      delete ent.parts.petals;
+    }
+  } else if (ent.itemId === "energy_lotus" && ent.parts.petals) {
+    if (ent.subStyle === "palm") {
+      if (!ent.parts.palm_petals) ent.parts.palm_petals = ent.parts.petals;
+    } else {
+      if (!ent.parts.fugui_petals) ent.parts.fugui_petals = ent.parts.petals;
+    }
+    delete ent.parts.petals;
+    delete ent.subStyle;
   }
+  if (ent.itemId === "bodhi") {
+    if (!ent.parts.bead && !ent.parts.sanjiao && (ent.parts.mother_sanjiao || ent.parts.mother)) {
+      const legacySrc = ent.parts.mother_sanjiao || ent.parts.mother;
+      const seq = getPartColorSequence(legacySrc);
+      ent.parts.bead = { same: false, colors: {}, seq: seq.slice(0, 1) };
+      syncSeqToColorsObj(ent.parts.bead);
+      ent.parts.sanjiao = { same: false, colors: {}, seq: seq.slice(0, 2) };
+      syncSeqToColorsObj(ent.parts.sanjiao);
+      delete ent.parts.mother_sanjiao;
+      delete ent.parts.mother;
+    }
+  }
+  Object.values(ent.parts).forEach(pst => {
+    if (pst && !Array.isArray(pst.slots) && !Array.isArray(pst.seq) && pst.colors) {
+      pst.seq = getPartColorSequence(pst);
+    }
+  });
   return ent;
 }
 
 function getPartState(ent, part) {
   if (!ent || !ent.parts) return null;
   if (ent.parts[part.key]) return ent.parts[part.key];
-  if (part.key === "mother_sanjiao") {
-    const mergedColors = {};
-    const mCols = (ent.parts.mother && ent.parts.mother.colors) || {};
-    const sCols = (ent.parts.sanjiao && ent.parts.sanjiao.colors) || {};
-    Object.keys(mCols).forEach(k => { if (mCols[k] > 0) mergedColors[k] = 1; });
-    if (Object.keys(mergedColors).length === 0) {
-      Object.keys(sCols).forEach(k => { if (sCols[k] > 0) mergedColors[k] = 1; });
-    }
-    if (Object.keys(mergedColors).length > 0) {
-      return { same: false, colors: mergedColors };
+  if (ent.itemId === "bodhi" && (part.key === "bead" || part.key === "sanjiao")) {
+    const legacySrc = ent.parts.mother_sanjiao || ent.parts.mother;
+    if (legacySrc) {
+      const seq = getPartColorSequence(legacySrc).slice(0, part.max || 1);
+      const st = { same: false, colors: {}, seq };
+      syncSeqToColorsObj(st);
+      return st;
     }
   }
   if (part.slots && ent.parts.colors) {
@@ -1838,7 +2011,7 @@ function getRecordEntries(rec) {
 
 function initPicker() {
   const sel = document.getElementById("itemPickerSelect");
-  sel.innerHTML = ITEMS_SCHEMA.map(it => `<option value="${it.id}">${it.name}</option>`).join("");
+  sel.innerHTML = ITEMS_SCHEMA.filter(it => !it.hiddenInPicker).map(it => `<option value="${it.id}">${it.name}</option>`).join("");
 }
 
 function changePickerCount(delta) {
@@ -2015,16 +2188,21 @@ function renderForm() {
   }
 
   const typeTotals = {};
-  formEntries.forEach(e => { typeTotals[e.itemId] = (typeTotals[e.itemId] || 0) + 1; });
+  formEntries.forEach(e => {
+    normalizeEntryParts(e);
+    const dKey = getEntryDisplayName(e);
+    typeTotals[dKey] = (typeTotals[dKey] || 0) + 1;
+  });
   const typeSeen = {};
 
   formEntries.forEach(ent => {
     normalizeEntryParts(ent);
     const item = SCHEMA_MAP[ent.itemId];
     if (!item) return;
+    const dispName = getEntryDisplayName(ent, item);
     totalQty += ent.qty;
-    typeSeen[ent.itemId] = (typeSeen[ent.itemId] || 0) + 1;
-    const seqHtml = typeTotals[ent.itemId] > 1 ? `<span class="seq-badge">#${typeSeen[ent.itemId]}</span>` : "";
+    typeSeen[dispName] = (typeSeen[dispName] || 0) + 1;
+    const seqHtml = typeTotals[dispName] > 1 ? `<span class="seq-badge">#${typeSeen[dispName]}</span>` : "";
 
     const card = document.createElement("div");
     card.id = "card_" + ent.entryId;
@@ -2040,7 +2218,7 @@ function renderForm() {
     const doneHeaderBadge = ent.done ? `<span class="done-pill-header">✓ 已完成</span>` : "";
     header.innerHTML = `
       <div class="item-name-wrap">
-        <span class="item-name">${ent.open ? "▾" : "▸"} ${item.name} ${seqHtml} ${doneHeaderBadge}</span>
+        <span class="item-name">${ent.open ? "▾" : "▸"} ${dispName} ${seqHtml} ${doneHeaderBadge}</span>
         <span class="item-sub">${item.sub}</span>
       </div>
       <div class="header-controls">
@@ -2083,7 +2261,39 @@ function renderForm() {
       body.appendChild(qBar);
     }
 
-    item.parts.forEach(part => {
+    if (item.subStyles) {
+      const curSub = getEntrySubStyleKey(ent, item);
+      const subBar = document.createElement("div");
+      subBar.className = "substyle-bar";
+      subBar.innerHTML = `<span class="substyle-title">${item.subStyleLabel || "選擇款式："}</span>`;
+      const subBtns = document.createElement("div");
+      subBtns.className = "substyle-btns";
+      Object.entries(item.subStyles).forEach(([sKey, sObj]) => {
+        const isChecked = (curSub === sKey);
+        const lbl = document.createElement("label");
+        lbl.className = "substyle-chk-label" + (isChecked ? " active" : "");
+        const chk = document.createElement("input");
+        chk.type = "checkbox";
+        chk.checked = isChecked;
+        chk.onchange = () => {
+          if (!isChecked) {
+            switchEntrySubStyle(ent.entryId, sKey);
+          } else {
+            chk.checked = true;
+          }
+        };
+        const span = document.createElement("span");
+        span.textContent = sObj.checkLabel || `${sObj.name}(${sObj.slots}片)`;
+        lbl.appendChild(chk);
+        lbl.appendChild(span);
+        subBtns.appendChild(lbl);
+      });
+      subBar.appendChild(subBtns);
+      body.appendChild(subBar);
+    }
+
+    item.parts.forEach(rawPart => {
+      const part = getEffectivePart(ent, rawPart, item);
       const block = document.createElement("div");
       block.className = "part-block";
 
@@ -2182,18 +2392,23 @@ function renderForm() {
         });
         block.appendChild(slotsGrid);
 
-        const usedCounts = {};
-        pst.slots.forEach(c => { if (c) usedCounts[c] = (usedCounts[c] || 0) + 1; });
+        const usedOrders = {};
+        pst.slots.forEach((c, i) => {
+          if (c) {
+            if (!usedOrders[c]) usedOrders[c] = [];
+            usedOrders[c].push(i + 1);
+          }
+        });
 
         const grid = document.createElement("div");
         grid.className = "color-grid";
         COLORS.forEach(col => {
-          const cnt = usedCounts[col.name] || 0;
+          const orders = usedOrders[col.name] || [];
           const chip = document.createElement("div");
-          chip.className = "color-chip" + (cnt > 0 ? " selected" : "");
+          chip.className = "color-chip" + (orders.length > 0 ? " selected" : "");
           chip.style.background = col.bg;
           chip.style.color = col.fg;
-          chip.innerHTML = `${col.name}<span class="mark-badge">${cnt}</span>`;
+          chip.innerHTML = `${col.name}<span class="mark-badge">${orders.join(",")}</span>`;
           chip.onclick = () => {
             let fillIdx = (typeof pst.activeSlot === "number" && pst.activeSlot >= 0 && pst.activeSlot < part.slots)
               ? pst.activeSlot
@@ -2214,15 +2429,20 @@ function renderForm() {
         return;
       }
 
-      if (!ent.parts[part.key]) ent.parts[part.key] = { same: false, sameTarget: "", colors: {} };
+      if (!ent.parts[part.key]) ent.parts[part.key] = { same: false, sameTarget: "", colors: {}, seq: [] };
       const pst = ent.parts[part.key];
+      if (!Array.isArray(pst.seq)) pst.seq = getPartColorSequence(pst);
+      const maxCount = part.max || 4;
+      const hintText = part.multi
+        ? (maxCount === 1 ? "(單選1色，再點取消)" : `(點一下依序標記 1~${maxCount}，滿${maxCount}歸零)`)
+        : "";
 
       const top = document.createElement("div");
       top.className = "part-top";
       top.innerHTML = `
         <div>
           <span class="part-label">${part.label}</span>
-          ${part.multi ? '<span class="part-hint">(點一下+1，滿4歸零)</span>' : ''}
+          ${hintText ? `<span class="part-hint">${hintText}</span>` : ''}
         </div>
       `;
       const partActions = document.createElement("div");
@@ -2244,6 +2464,7 @@ function renderForm() {
               pst.same = true;
               pst.sameTarget = opt.key;
               pst.colors = {};
+              pst.seq = [];
             }
             renderForm();
           };
@@ -2259,6 +2480,7 @@ function renderForm() {
         pst.same = false;
         pst.sameTarget = "";
         pst.colors = {};
+        pst.seq = [];
         renderForm();
       };
       partActions.appendChild(pClrBtn);
@@ -2269,21 +2491,40 @@ function renderForm() {
       grid.className = "color-grid" + (pst.same ? " disabled" : "");
 
       COLORS.forEach(col => {
-        const val = pst.colors[col.name] || 0;
+        const seq = pst.seq || [];
+        const orderNums = [];
+        seq.forEach((cName, idx) => {
+          if (cName === col.name) orderNums.push(idx + 1);
+        });
+        const isSelected = part.multi ? (orderNums.length > 0) : ((pst.colors[col.name] || 0) > 0);
         const chip = document.createElement("div");
-        chip.className = "color-chip" + (val > 0 ? " selected" : "");
+        chip.className = "color-chip" + (isSelected ? " selected" : "");
         chip.style.background = col.bg;
         chip.style.color = col.fg;
-        const badgeText = part.multi ? val : "✓";
+        const badgeText = part.multi ? orderNums.join(",") : "✓";
         chip.innerHTML = `${col.name}<span class="mark-badge">${badgeText}</span>`;
         chip.onclick = () => {
           if (part.multi) {
-            const next = (val + 1) > (part.max || 4) ? 0 : (val + 1);
-            if (next === 0) delete pst.colors[col.name];
-            else pst.colors[col.name] = next;
+            const limit = part.max || 4;
+            if (limit === 1) {
+              pst.seq = (pst.seq[0] === col.name) ? [] : [col.name];
+            } else {
+              if (pst.seq.length >= limit) {
+                pst.seq = [];
+              } else {
+                pst.seq.push(col.name);
+              }
+            }
+            syncSeqToColorsObj(pst);
           } else {
-            if (val > 0) delete pst.colors[col.name];
-            else pst.colors[col.name] = 1;
+            const val = pst.colors[col.name] || 0;
+            if (val > 0) {
+              delete pst.colors[col.name];
+              pst.seq = [];
+            } else {
+              pst.colors[col.name] = 1;
+              pst.seq = [col.name];
+            }
           }
           renderForm();
         };
@@ -2350,14 +2591,18 @@ function saveCurrentRecord() {
     return;
   }
 
-  const validEntries = formEntries.filter(e => e.qty > 0).map(e => ({
-    entryId: e.entryId,
-    itemId: e.itemId,
-    qty: e.qty,
-    done: !!e.done,
-    note: e.note || "",
-    parts: JSON.parse(JSON.stringify(e.parts))
-  }));
+  const validEntries = formEntries.filter(e => e.qty > 0).map(e => {
+    const obj = {
+      entryId: e.entryId,
+      itemId: e.itemId,
+      qty: e.qty,
+      done: !!e.done,
+      note: e.note || "",
+      parts: JSON.parse(JSON.stringify(e.parts))
+    };
+    if (e.subStyle) obj.subStyle = e.subStyle;
+    return obj;
+  });
 
   const totalQty = validEntries.reduce((sum, e) => sum + e.qty, 0);
 
@@ -2409,17 +2654,24 @@ function formatPartText(part, pst, schema) {
     }
     return (opts[0] && opts[0].label) || part.sameAs || "同主色";
   }
+  if (part.multi) {
+    const seq = getPartColorSequence(pst);
+    if (seq.length === 0) return "";
+    if ((part.max || 4) === 1) return seq[0];
+    return seq.map((c, idx) => `${idx + 1}${c}`).join("-");
+  }
   const entries = Object.entries(pst.colors || {}).filter(([, v]) => v > 0);
   if (entries.length === 0) return "";
-  return entries.map(([c, v]) => (part.multi || v > 1) ? `${c}×${v}` : c).join("、");
+  return entries.map(([c, v]) => v > 1 ? `${c}×${v}` : c).join("、");
 }
 
 function formatEntryDetail(item, ent) {
   const partsDesc = [];
-  item.parts.forEach(p => {
+  item.parts.forEach(rawP => {
+    const p = getEffectivePart(ent, rawP, item);
     const pst = getPartState(ent, p);
     const txt = formatPartText(p, pst || { same: false, sameTarget: "", colors: {} }, item);
-    if (txt) partsDesc.push(`${p.label.replace(/ \(.*\)/, "")}:${txt}`);
+    if (txt) partsDesc.push(`${p.label.replace(/ \(.*\)/, "").replace(/^\d+\.\s*/, "")}:${txt}`);
   });
   let res = partsDesc.join(" / ");
   const noteParts = [];
@@ -2467,7 +2719,7 @@ function getFilteredRecords() {
     if (fDate && r.date !== fDate) return false;
     if (fKey) {
       const entries = getRecordEntries(r);
-      const itemNames = entries.map(e => (SCHEMA_MAP[e.itemId] && SCHEMA_MAP[e.itemId].name) || "").join(" ");
+      const itemNames = entries.map(e => getEntryDisplayName(e)).join(" ");
       const haystack = `${r.person} ${r.temple} ${r.date} ${r.note || ""} ${itemNames}`.toLowerCase();
       if (!haystack.includes(fKey)) return false;
     }
@@ -2501,7 +2753,7 @@ function renderRecords() {
       return `<span class="tag ${isDone ? "tag-done" : ""}">
         <label class="record-item-chk" title="勾選或取消標記此品項為已完成">
           <input type="checkbox" ${isDone ? "checked" : ""} onchange="toggleRecordEntryDone('${r.id}', ${entIdx}, this.checked)">
-          <b>${it.name}×${ent.qty}</b>
+          <b>${escapeHtml(getEntryDisplayName(ent, it))}×${ent.qty}</b>
         </label>：${escapeHtml(formatEntryDetail(it, ent))}
       </span>`;
     }).join("");
@@ -2583,7 +2835,7 @@ function renderHistoryCopyList() {
 
   box.innerHTML = list.map(r => {
     const entries = getRecordEntries(r);
-    const brief = entries.map(e => `${(SCHEMA_MAP[e.itemId] && SCHEMA_MAP[e.itemId].name) || ""}×${e.qty}`).join("、");
+    const brief = entries.map(e => `${getEntryDisplayName(e)}×${e.qty}`).join("、");
     return `
       <div class="history-item">
         <div class="history-info">
@@ -2716,21 +2968,22 @@ function renderSummary() {
   const colorCounts = {};
   COLORS.forEach(c => { colorCounts[c.name] = 0; });
 
-  ITEMS_SCHEMA.forEach(it => {
-    itemTotals[it.id] = { name: it.name, qty: 0, details: [] };
-  });
-
   filtered.forEach(r => {
     const entries = getRecordEntries(r);
     entries.forEach(ent => {
+      normalizeEntryParts(ent);
       const it = SCHEMA_MAP[ent.itemId];
       if (!it || ent.qty <= 0) return;
+      const dispName = getEntryDisplayName(ent, it);
+      const sumKey = it.subStyles ? `${it.id}_${getEntrySubStyleKey(ent, it)}` : it.id;
+      if (!itemTotals[sumKey]) itemTotals[sumKey] = { name: dispName, qty: 0, details: [] };
       grandQty += ent.qty;
-      itemTotals[it.id].qty += ent.qty;
+      itemTotals[sumKey].qty += ent.qty;
       const dateTag = (!fDate && r.date) ? ` [${r.date}]` : "";
-      itemTotals[it.id].details.push(`<b>${escapeHtml(r.person)}</b>${dateTag} (×${ent.qty})：${escapeHtml(formatEntryDetail(it, ent))}`);
+      itemTotals[sumKey].details.push(`<b>${escapeHtml(r.person)}</b>${dateTag} (×${ent.qty})：${escapeHtml(formatEntryDetail(it, ent))}`);
 
-      it.parts.forEach(p => {
+      it.parts.forEach(rawP => {
+        const p = getEffectivePart(ent, rawP, it);
         const pst = getPartState(ent, p) || { same: false, sameTarget: "", colors: {} };
         if (p.slots && Array.isArray(pst.slots)) {
           pst.slots.forEach(cName => {
@@ -2750,17 +3003,14 @@ function renderSummary() {
     });
   });
 
-  const rowsHtml = ITEMS_SCHEMA.map(it => {
-    const t = itemTotals[it.id];
-    if (t.qty === 0) return "";
-    return `
+  const activeSummaryGroups = Object.values(itemTotals).filter(t => t.qty > 0);
+  const rowsHtml = activeSummaryGroups.map(t => `
       <tr>
-        <td style="font-weight:700; width:24%;">${it.name}</td>
+        <td style="font-weight:700; width:24%;">${escapeHtml(t.name)}</td>
         <td class="num" style="width:12%;">${t.qty}</td>
         <td>${t.details.join("<br>")}</td>
       </tr>
-    `;
-  }).join("");
+    `).join("");
 
   const colorBoxes = COLORS.map(c => `
     <div class="color-stat-item" style="background:${c.bg}; color:${c.fg};">
@@ -2779,7 +3029,7 @@ function renderSummary() {
     <div class="kpi-row">
       <div class="kpi-box"><div class="kpi-num">${filtered.length}</div><div class="kpi-lbl">統計筆數</div></div>
       <div class="kpi-box"><div class="kpi-num">${grandQty}</div><div class="kpi-lbl">蓮花總件數</div></div>
-      <div class="kpi-box"><div class="kpi-num">${ITEMS_SCHEMA.filter(it => itemTotals[it.id].qty > 0).length}</div><div class="kpi-lbl">涵蓋品項數</div></div>
+      <div class="kpi-box"><div class="kpi-num">${activeSummaryGroups.length}</div><div class="kpi-lbl">涵蓋品項數</div></div>
     </div>
     <h3 style="font-size:14px; color:#2C4A52; margin:12px 0 8px;">各品項數量與明細</h3>
     <table class="sum-table">
@@ -2802,7 +3052,7 @@ function exportCSV() {
     getRecordEntries(r).forEach(ent => {
       const it = SCHEMA_MAP[ent.itemId];
       if (it && ent.qty > 0) {
-        lines.push([r.temple, r.date, r.person, it.name, ent.qty, formatEntryDetail(it, ent), r.note || ""]);
+        lines.push([r.temple, r.date, r.person, getEntryDisplayName(ent, it), ent.qty, formatEntryDetail(it, ent), r.note || ""]);
       }
     });
   });
@@ -2862,9 +3112,14 @@ function loadSampleFu() {
 
   const e1 = createEntry("bodhi", 1, true);
   e1.note = "黃母";
-  e1.parts.flower.colors = { "黃": 1, "紫": 3 };
-  e1.parts.leaf.colors = { "紫": 2 };
-  e1.parts.mother_sanjiao.colors = { "黃": 1 };
+  e1.parts.flower.seq = ["黃", "紫", "紫", "紫"];
+  syncSeqToColorsObj(e1.parts.flower);
+  e1.parts.leaf.seq = ["紫", "紫"];
+  syncSeqToColorsObj(e1.parts.leaf);
+  e1.parts.bead.seq = ["黃"];
+  syncSeqToColorsObj(e1.parts.bead);
+  e1.parts.sanjiao.seq = ["黃", "白"];
+  syncSeqToColorsObj(e1.parts.sanjiao);
 
   const e2 = createEntry("small_flower", 1, false);
   e2.parts.flower.colors = { "白": 1 };
@@ -2890,17 +3145,14 @@ function loadSampleFu() {
   e5.parts.leaf.same = true;
   e5.parts.bagua.same = true;
 
-  const e6 = createEntry("fugui_lotus", 1, true);
-  e6.note = "4片範例";
-  e6.parts.petals.slots = ["金", "白", "紅", "金"];
-  e6.parts.petals.activeSlot = -1;
+  const e6 = createEntry("energy_lotus", 1, true);
+  e6.note = "富貴蓮4片＋掌心蓮8片範例";
+  e6.parts.fugui_petals.slots = ["金", "白", "紅", "金"];
+  e6.parts.fugui_petals.activeSlot = -1;
+  e6.parts.palm_petals.slots = ["金", "黃", "紅", "金", "金", "黃", "紅", "金"];
+  e6.parts.palm_petals.activeSlot = -1;
 
-  const e7 = createEntry("palm_lotus", 1, true);
-  e7.note = "8片範例";
-  e7.parts.petals.slots = ["金", "黃", "紅", "金", "金", "黃", "紅", "金"];
-  e7.parts.petals.activeSlot = -1;
-
-  formEntries = [e1, e2, e3, e4, e5, e6, e7];
+  formEntries = [e1, e2, e3, e4, e5, e6];
   renderForm();
   showToast("已載入「城隍廟－傅」範例");
 }
@@ -3003,7 +3255,7 @@ function buildRecordSummaryText(r) {
   return getRecordEntries(r).map(ent => {
     const it = SCHEMA_MAP[ent.itemId];
     if (!it || ent.qty <= 0) return "";
-    return `${it.name}×${ent.qty}（${formatEntryDetail(it, ent)}）`;
+    return `${getEntryDisplayName(ent, it)}×${ent.qty}（${formatEntryDetail(it, ent)}）`;
   }).filter(Boolean).join("；");
 }
 
@@ -3204,7 +3456,7 @@ function buildSingleRecordA4Html(r, showCheckCol) {
     return `
       <tr>
         <td class="c" style="width:6%;">${idx + 1}</td>
-        <td style="width:24%; font-weight:700;">${escapeHtml(it.name)}</td>
+        <td style="width:24%; font-weight:700;">${escapeHtml(getEntryDisplayName(ent, it))}</td>
         <td class="c" style="width:9%; font-weight:700;">${ent.qty}</td>
         <td>${escapeHtml(formatEntryDetail(it, ent))}</td>
         ${showCheckCol ? `<td class="c" style="width:9%; font-size:15px;">${ent.done ? '☑' : '□'}</td>` : ''}
@@ -3263,18 +3515,21 @@ function buildSummaryA4Html(showCheckCol) {
   const itemTotals = {};
   const colorCounts = {};
   COLORS.forEach(c => { colorCounts[c.name] = 0; });
-  ITEMS_SCHEMA.forEach(it => { itemTotals[it.id] = { name: it.name, qty: 0, details: [] }; });
-
   filtered.forEach(r => {
     getRecordEntries(r).forEach(ent => {
+      normalizeEntryParts(ent);
       const it = SCHEMA_MAP[ent.itemId];
       if (!it || ent.qty <= 0) return;
+      const dispName = getEntryDisplayName(ent, it);
+      const sumKey = it.subStyles ? `${it.id}_${getEntrySubStyleKey(ent, it)}` : it.id;
+      if (!itemTotals[sumKey]) itemTotals[sumKey] = { name: dispName, qty: 0, details: [] };
       grandQty += ent.qty;
-      itemTotals[it.id].qty += ent.qty;
+      itemTotals[sumKey].qty += ent.qty;
       const dateTag = (!fDate && r.date) ? ` [${r.date}]` : "";
-      itemTotals[it.id].details.push(`<b>${escapeHtml(r.person)}</b>${dateTag} (×${ent.qty})：${escapeHtml(formatEntryDetail(it, ent))}`);
+      itemTotals[sumKey].details.push(`<b>${escapeHtml(r.person)}</b>${dateTag} (×${ent.qty})：${escapeHtml(formatEntryDetail(it, ent))}`);
 
-      it.parts.forEach(p => {
+      it.parts.forEach(rawP => {
+        const p = getEffectivePart(ent, rawP, it);
         const pst = getPartState(ent, p) || { same: false, sameTarget: "", colors: {} };
         if (p.slots && Array.isArray(pst.slots)) {
           pst.slots.forEach(cName => { if (cName && colorCounts[cName] !== undefined) colorCounts[cName] += ent.qty; });
@@ -3288,18 +3543,14 @@ function buildSummaryA4Html(showCheckCol) {
     });
   });
 
-  const rowsHtml = ITEMS_SCHEMA.map(it => {
-    const t = itemTotals[it.id];
-    if (t.qty === 0) return "";
-    return `
+  const rowsHtml = Object.values(itemTotals).filter(t => t.qty > 0).map(t => `
       <tr>
-        <td style="width:22%; font-weight:700;">${it.name}</td>
+        <td style="width:22%; font-weight:700;">${escapeHtml(t.name)}</td>
         <td class="c" style="width:9%; font-weight:800; color:#2C4A52;">${t.qty}</td>
         <td>${t.details.join("<br>")}</td>
         ${showCheckCol ? '<td class="c" style="width:8%; font-size:15px;">□</td>' : ''}
       </tr>
-    `;
-  }).join("");
+    `).join("");
 
   const colorCells = COLORS.map(c => `
     <div class="a4-color-cell" style="background:${c.bg}; color:${c.fg};">
@@ -3627,7 +3878,7 @@ function renderSingleRecordToPages(pages, r, showCheckCol, forceNewPage) {
       const detail = formatEntryDetail(it, ent);
 
       page.ctx.font = `bold 20px ${PDF_FONT}`;
-      const nameLines = wrapCanvasText(page.ctx, it.name, cols[1].w - 20);
+      const nameLines = wrapCanvasText(page.ctx, getEntryDisplayName(ent, it), cols[1].w - 20);
       page.ctx.font = `20px ${PDF_FONT}`;
       const detailLines = wrapCanvasText(page.ctx, detail, cols[3].w - 22);
       const maxLines = Math.max(1, nameLines.length, detailLines.length);
@@ -3774,18 +4025,21 @@ function renderSummaryToPages(pages, showCheckCol) {
   const itemTotals = {};
   const colorCounts = {};
   COLORS.forEach(c => { colorCounts[c.name] = 0; });
-  ITEMS_SCHEMA.forEach(it => { itemTotals[it.id] = { name: it.name, qty: 0, details: [] }; });
-
   filtered.forEach(r => {
     getRecordEntries(r).forEach(ent => {
+      normalizeEntryParts(ent);
       const it = SCHEMA_MAP[ent.itemId];
       if (!it || ent.qty <= 0) return;
+      const dispName = getEntryDisplayName(ent, it);
+      const sumKey = it.subStyles ? `${it.id}_${getEntrySubStyleKey(ent, it)}` : it.id;
+      if (!itemTotals[sumKey]) itemTotals[sumKey] = { name: dispName, qty: 0, details: [] };
       grandQty += ent.qty;
-      itemTotals[it.id].qty += ent.qty;
+      itemTotals[sumKey].qty += ent.qty;
       const dateTag = (!fDate && r.date) ? ` [${r.date}]` : "";
-      itemTotals[it.id].details.push(`${r.person}${dateTag} (×${ent.qty})：${formatEntryDetail(it, ent)}`);
+      itemTotals[sumKey].details.push(`${r.person}${dateTag} (×${ent.qty})：${formatEntryDetail(it, ent)}`);
 
-      it.parts.forEach(p => {
+      it.parts.forEach(rawP => {
+        const p = getEffectivePart(ent, rawP, it);
         const pst = getPartState(ent, p) || { same: false, sameTarget: "", colors: {} };
         if (p.slots && Array.isArray(pst.slots)) {
           pst.slots.forEach(cName => { if (cName && colorCounts[cName] !== undefined) colorCounts[cName] += ent.qty; });
@@ -3858,8 +4112,7 @@ function renderSummaryToPages(pages, showCheckCol) {
   const padV = 12;
   let rowIdx = 0;
 
-  ITEMS_SCHEMA.forEach(it => {
-    const t = itemTotals[it.id];
+  Object.values(itemTotals).forEach(t => {
     if (t.qty === 0) return;
 
     page.ctx.font = `bold 20px ${PDF_FONT}`;
@@ -4065,7 +4318,7 @@ function buildCurrentA4StructuredPayload() {
     const entries = getRecordEntries(r).filter(ent => SCHEMA_MAP[ent.itemId] && ent.qty > 0);
     const rows = entries.map((ent, idx) => {
       const it = SCHEMA_MAP[ent.itemId];
-      const base = [String(idx + 1), it.name, String(ent.qty), formatEntryDetail(it, ent)];
+      const base = [String(idx + 1), getEntryDisplayName(ent, it), String(ent.qty), formatEntryDetail(it, ent)];
       if (showCheckCol) base.push(ent.done ? "☑" : "□");
       return base;
     });
@@ -4104,7 +4357,7 @@ function buildCurrentA4StructuredPayload() {
           String(idx++),
           `${r.person}（${r.temple}・${r.date}）`,
           String(ent.qty),
-          `${it.name}：${formatEntryDetail(it, ent)}`
+          `${getEntryDisplayName(ent, it)}：${formatEntryDetail(it, ent)}`
         ];
         if (showCheckCol) base.push(ent.done ? "☑" : "□");
         rows.push(base);
@@ -4131,16 +4384,20 @@ function buildCurrentA4StructuredPayload() {
     const itemTotals = {};
     const colorCounts = {};
     COLORS.forEach(c => { colorCounts[c.name] = 0; });
-    ITEMS_SCHEMA.forEach(it => { itemTotals[it.id] = { name: it.name, qty: 0, details: [] }; });
     filtered.forEach(r => {
       getRecordEntries(r).forEach(ent => {
+        normalizeEntryParts(ent);
         const it = SCHEMA_MAP[ent.itemId];
         if (!it || ent.qty <= 0) return;
+        const dispName = getEntryDisplayName(ent, it);
+        const sumKey = it.subStyles ? `${it.id}_${getEntrySubStyleKey(ent, it)}` : it.id;
+        if (!itemTotals[sumKey]) itemTotals[sumKey] = { name: dispName, qty: 0, details: [] };
         grandQty += ent.qty;
-        itemTotals[it.id].qty += ent.qty;
+        itemTotals[sumKey].qty += ent.qty;
         const dateTag = (!fDate && r.date) ? ` [${r.date}]` : "";
-        itemTotals[it.id].details.push(`${r.person}${dateTag} (×${ent.qty})：${formatEntryDetail(it, ent)}`);
-        it.parts.forEach(p => {
+        itemTotals[sumKey].details.push(`${r.person}${dateTag} (×${ent.qty})：${formatEntryDetail(it, ent)}`);
+        it.parts.forEach(rawP => {
+          const p = getEffectivePart(ent, rawP, it);
           const pst = getPartState(ent, p) || { same: false, sameTarget: "", colors: {} };
           if (p.slots && Array.isArray(pst.slots)) {
             pst.slots.forEach(cName => { if (cName && colorCounts[cName] !== undefined) colorCounts[cName] += ent.qty; });
@@ -4156,8 +4413,7 @@ function buildCurrentA4StructuredPayload() {
     const headers = showCheckCol
       ? ["品項", "合計", "人員與配色明細", "備料"]
       : ["品項", "合計", "人員與配色明細"];
-    const rows = ITEMS_SCHEMA.filter(it => itemTotals[it.id].qty > 0).map(it => {
-      const t = itemTotals[it.id];
+    const rows = Object.values(itemTotals).filter(t => t.qty > 0).map(t => {
       const base = [t.name, String(t.qty), t.details.join("；")];
       if (showCheckCol) base.push("□");
       return base;
